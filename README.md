@@ -1,20 +1,47 @@
 # own
 
-> Git tracks what changed. CI tracks whether tests pass. **`own`** tracks whether you actually own the repo.
+> Agents write the code. Tests check if it passes. **`own`** tracks whether you actually own what was built.
 
 `own` is an Agent Skill + zero-dependency Python CLI for taking real ownership of a repo built by coding agents.
 
 Instead of quizzing you on syntax line by line, it focuses on **Verification Engineering**:
-- Builds a syllabus from your repo's contracts (`README`, `SPEC.md`, feature maps, CLI, test suite).
+- Builds a syllabus from your repo's existing docs, CLI, and test suite (whatever you have — `README`, specs, scripts, tests).
 - Makes you **predict observable behavior** before running commands.
-- Runs **deterministic test-gap drills (`drill gap`)** in an isolated `git worktree`: it finds a real code mutation that your test suite missed, and asks you to close the gap (by hand or by directing an agent). The test suite is the judge — never an LLM.
-- Saves your progress in `<repo>/.own/state.json`, so it travels with the repo in git.
+- Runs **deterministic test-gap drills (`drill gap`)** in an isolated copy of your repo (a `git worktree` — your real files are never touched): it finds a real code change your tests missed, and asks you to close the gap — by hand or by directing an agent. The test suite is the judge, never an LLM.
+- Saves your progress in `<repo>/.own/state.json`, so it travels with the repo.
 
 ## Why I built this
 
 I built a working project in an overnight agent run, and the next morning I wanted to deeply understand what had been built — in a smart way, without sitting down to read every file line by line.
 
 I started from Jane Street's [`socratic-tutor`](https://github.com/janestreet/agent_skills) and adapted it for agent-built repos: less syntax quizzing, more contracts, observable behavior, and deterministic drills judged by the repo's own test suite.
+
+## See it in action
+
+Running `own` on itself caught a real blind spot in its own test suite — if worktree cleanup stopped tolerating missing/unregistered directories (`check=False` → `check=True`), all 18 tests still passed:
+
+```text
+$ python3 skills/own/scripts/own.py drill gap .
+Verification drill ready: own-gap-1219-195931
+Isolated copy (clean repo): ~/own-drills/own-gap-1219-195931
+
+The current test suite did NOT catch this change (boolean logic):
+  skills/own/scripts/own.py:512 in `remove_worktree`: `False` → `True`
+     511: def remove_worktree(root: Path, wt: Path) -> None:
+  >  512:     git(root, "worktree", "remove", "--force", str(wt), check=False)
+     513:     if wt.exists():
+     514:         shutil.rmtree(wt, ignore_errors=True)
+```
+
+After adding a test for missing/orphan worktrees inside `~/own-drills/own-gap-1219-195931/tests/` (by hand or by directing an agent):
+
+```text
+$ python3 skills/own/scripts/own.py drill check own-gap-1219-195931
+✅ Gap closed. Your test passes on clean code and fails when the rule breaks:
+  ERROR: test_remove_worktree_ignores_missing_or_unregistered_path (...)
+  FAILED (errors=1)
+recorded in .own/state.json  (0 hints)
+```
 
 ## Install
 

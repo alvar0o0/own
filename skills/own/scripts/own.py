@@ -481,12 +481,14 @@ def run_tests(cfg: dict, cwd: Path, mode: str, timeout: float = 900) -> tuple[in
 
 
 def failing_summary(out: str, limit: int = 15) -> str:
-    lines = [ln for ln in out.splitlines() if ln.startswith(("FAILED ", "ERROR "))]
+    lines = [ln for ln in out.splitlines() if ln.startswith(("FAILED ", "ERROR ", "FAIL: ", "ERROR: "))]
     tail = [ln for ln in out.splitlines() if ln.strip()][-1:] if out.strip() else []
     if not lines:
         return "\n".join(out.strip().splitlines()[-25:])
+    shown = lines[:limit]
     extra = [f"  … and {len(lines) - limit} more"] if len(lines) > limit else []
-    return "\n".join([f"  {ln}" for ln in lines[:limit]] + extra + [f"  {t}" for t in tail])
+    tail = [t for t in tail if t not in shown]
+    return "\n".join([f"  {ln}" for ln in shown] + extra + [f"  {t}" for t in tail])
 
 
 def meta_path(did: str) -> Path:

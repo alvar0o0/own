@@ -155,6 +155,30 @@ class LevelTests(unittest.TestCase):
         self.assertEqual(own.compute_level(self.st([4, 5], solved=3, authored=True)), 3)
 
 
+class SummaryTests(unittest.TestCase):
+    def test_failing_summary_unittest_no_duplicate_and_shows_test(self):
+        out = (
+            "E\n"
+            "======================================================================\n"
+            "ERROR: test_remove (test_own.RepoTests.test_remove)\n"
+            "----------------------------------------------------------------------\n"
+            "Traceback (most recent call last):\n"
+            "RuntimeError: boom\n\n"
+            "----------------------------------------------------------------------\n"
+            "Ran 19 tests in 0.1s\n\n"
+            "FAILED (errors=1)\n"
+        )
+        summary = own.failing_summary(out)
+        self.assertIn("ERROR: test_remove (test_own.RepoTests.test_remove)", summary)
+        self.assertEqual(summary.count("FAILED (errors=1)"), 1)
+
+    def test_failing_summary_pytest_keeps_tail(self):
+        out = "FAILED tests/test_x.py::test_a - assert 1 == 2\n1 failed, 5 passed in 0.12s\n"
+        summary = own.failing_summary(out)
+        self.assertIn("FAILED tests/test_x.py::test_a", summary)
+        self.assertIn("1 failed, 5 passed in 0.12s", summary)
+
+
 class RepoTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -290,6 +314,15 @@ class RepoTests(unittest.TestCase):
         self.assertEqual((drill["result"], drill["mode"], drill["reason"]), ("dismissed", "gap", "equivalent mutant in clamp"))
         self.assertEqual(self.state()["test_gaps"], [])
         self.assertEqual(own.compute_level(self.state()), 0)
+
+    def test_remove_worktree_ignores_missing_or_unregistered_path(self):
+        missing = Path(self.tmp.name) / "missing-wt"
+        own.remove_worktree(self.repo, missing)
+        orphan = Path(self.tmp.name) / "orphan-wt"
+        orphan.mkdir()
+        (orphan / "file.txt").write_text("leftover")
+        own.remove_worktree(self.repo, orphan)
+        self.assertFalse(orphan.exists())
 
 
 if __name__ == "__main__":

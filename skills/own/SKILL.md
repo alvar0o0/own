@@ -30,6 +30,11 @@ session?"
   business language first**, then ask about **observable behavior**, **invariants**, and **risks**.
 - The user governs the system through its **contracts, states, and empirical verification**, not by
   memorizing implementation trivia.
+- **Calibrate jargon to the user:** on the first session, mention in one short line that they can
+  say *"plain / less jargon"* or *"more technical"* anytime. If they ask for plain language (or
+  signal confusion at a term), drop jargon immediately, explain what the piece does in everyday
+  terms, and keep that tone for the rest of the session — without dumbing it down by default for
+  advanced users.
 
 ## Repo levels and target
 
@@ -88,12 +93,15 @@ blocks, how many rows survive, what breaks if a field is missing or a schema dri
 - Use real repo data or fixtures, never made-up examples.
 
 **Verifier — Hunt gaps (1 → 2, main drill mechanic).**
+Don't jump straight into a drill on a `0/5` subskill without a quick Tour first (unless the user
+explicitly asks for a drill).
 `$OWN drill gap <repo> --file <module for focused subskill>`.
 The tool finds a change to a rule/guard in the source code that the test suite **did NOT catch**
 and creates a clean isolated copy (`~/own-drills/<id>`; the original repo is never touched).
-- **Translate the gap into contract language** (don't just dump raw syntax): *"If this validation is
-  removed / this condition is flipped, the whole test suite stays green. What real invariant is left
-  unprotected, and what concrete adversarial case would catch it?"*
+- **Context first, then contract language** (never dump raw syntax or unexplained jargon): start
+  with **1–2 plain sentences** explaining what this function/component actually does in the system,
+  then frame the gap in contract terms: *"If this rule/check changes, the whole test suite still
+  passes. What real behavior is left unprotected, and what concrete test case would catch it?"*
 - The user designs the test case and adds it under `tests/` inside the isolated copy (by hand or by
   **directing an agent** to write the test and auditing it).
 - `$OWN drill check <id>` judges deterministically: checks that only test files changed, the suite
@@ -161,7 +169,7 @@ Progress lives in `<repo>/.own/state.json`, not in chat history:
 ## Commands the user can use anytime
 
 - "map" / "show progress": `$OWN show <repo>` · "all my repos": `$OWN scan`
-- "harder" / "easier": adjust difficulty · "just tell me": direct answer for this one question
+- "harder" / "easier": adjust difficulty · "plain" / "less jargon" / "more technical": adjust explanation depth · "just tell me": direct answer for this one question
 - "drill" / "gap": new verification gap drill (`$OWN drill gap <repo>`) · "dismiss": `drill dismiss`
 - "drill fix": classic break-and-fix drill (`$OWN drill new <repo>`)
 - "pause" / "save state": full save (see above)
