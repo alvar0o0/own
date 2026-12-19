@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Local verification and installation CLI for `own`.
+set -euo pipefail
+cd "$(dirname "$0")"
+OWN="skills/own/scripts/own.py"
+SKILL_SRC="$(pwd)/skills/own"
+
+HARNESS_DIRS=(
+  "$HOME/.claude/skills"
+  "$HOME/.gemini/config/skills"
+  "$HOME/.codex/skills"
+  "$HOME/.config/opencode/skills"
+  "$HOME/.agents/skills"
+)
+
+case "${1:-}" in
+  doctor)
+    ok=0
+    python3 -c 'import sys; assert sys.version_info >= (3, 11)' && echo "OK   python $(python3 -V | cut -d" " -f2) (>= 3.11)" || { echo "FAIL python >= 3.11"; ok=1; }
+    command -v git >/dev/null && echo "OK   git" || { echo "FAIL git"; ok=1; }
+    head -1 skills/own/SKILL.md | grep -q '^---$' && grep -q '^name: own$' skills/own/SKILL.md && echo "OK   SKILL.md frontmatter" || { echo "FAIL SKILL.md"; ok=1; }
+    linked=0
+    for dir in "${HARNESS_DIRS[@]}"; do
+      link="$dir/own"
+      if [[ "$(readlink -f "$link" 2>/dev/null || true)" == "$(readlink -f "$SKILL_SRC")" ]]; then
+        echo "OK   installed: $link -> $(readlink "$link")"
+        linked=$((linked + 1))
+      fi
+    done
+    if [[ "$linked" -eq 0 ]]; then
+      echo "WARN not linked into any local agent skills directory (run: ./control-app install)"
+    fi
+    python3 "$OWN" --help >/dev/null && echo "OK   own.py runs" || { echo "FAIL own.py"; ok=1; }
+    exit $ok ;;
+  test)
+    python3 -m unittest discover -s tests -v ;;
+  install)
+    if [[ -n "${2:-}" ]]; then
+      mkdir -p "$2"
+      ln -sfn "$SKILL_SRC" "$2/own"
+      echo "installed: $2/own -> $SKILL_SRC"
+      exit 0
+    fi
+    count=0
+    for dir in "${HARNESS_DIRS[@]}"; do
+      if [[ -d "$dir" ]]; then
+        ln -sfn "$SKILL_SRC" "$dir/own"
+        echo "installed: $dir/own -> $SKILL_SRC"
+        count=$((count + 1))
+      fi
+    done
+    if [[ "$count" -eq 0 ]]; then
+      mkdir -p "$HOME/.agents/skills"
+      ln -sfn "$SKILL_SRC" "$HOME/.agents/skills/own"
+      echo "installed: $HOME/.agents/skills/own -> $SKILL_SRC"
+    fi ;;
+  scan)
+    python3 "$OWN" scan ;;
+  *)
+    echo "usage: ./control-app {doctor|test|install [skills-dir]|scan}"; exit 2 ;;
+esac
